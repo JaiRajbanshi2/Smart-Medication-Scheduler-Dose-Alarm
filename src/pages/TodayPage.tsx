@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SearchBox, { matchesSearch } from '../components/SearchBox';
 import { mockMedicines, type TodayMedicine } from '../mocks/medicines';
 import { formatDate, formatTime } from '../scheduler/schedule';
 
@@ -12,6 +13,10 @@ export default function TodayPage({ initialMedicines = mockMedicines }: Props) {
     [...initialMedicines].sort((a, b) => a.time.localeCompare(b.time)),
   );
   const takenCount = medicines.filter((med) => med.taken).length;
+  const [query, setQuery] = useState('');
+  const shown = medicines.filter((med) =>
+    matchesSearch(query, med.name, med.dose),
+  );
 
   function toggleTaken(id: string) {
     setMedicines((prev) =>
@@ -35,11 +40,26 @@ export default function TodayPage({ initialMedicines = mockMedicines }: Props) {
         {takenCount} of {medicines.length} taken
       </p>
 
+      {medicines.length > 0 && (
+        <div className="mt-4">
+          <SearchBox
+            id="today-search"
+            label="Search today’s medicines"
+            value={query}
+            onChange={setQuery}
+            resultCount={shown.length}
+            totalCount={medicines.length}
+          />
+        </div>
+      )}
+
       {medicines.length === 0 ? (
         <p className="mt-4 text-slate-700">No medicines for today.</p>
+      ) : shown.length === 0 ? (
+        <p className="mt-4 text-slate-700">No medicines match “{query}”.</p>
       ) : (
         <ul className="mt-4 space-y-3" aria-label="Today’s medicines">
-          {medicines.map((med) => {
+          {shown.map((med) => {
             const checkboxId = `taken-${med.id}`;
             return (
               <li
