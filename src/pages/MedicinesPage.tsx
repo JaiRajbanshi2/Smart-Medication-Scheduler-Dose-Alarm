@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SearchBox, { matchesSearch } from '../components/SearchBox';
 import MedicationForm from '../scheduler/MedicationForm';
 import { describeSchedule, formatTime } from '../scheduler/schedule';
 import { dangerButton, secondaryButton } from '../scheduler/ui';
@@ -9,6 +10,10 @@ export default function MedicinesPage() {
     useMedications();
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = medications.find((med) => med.id === editingId);
+  const [query, setQuery] = useState('');
+  const shown = medications.filter((med) =>
+    matchesSearch(query, med.name, med.dose),
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -44,11 +49,25 @@ export default function MedicinesPage() {
           <h2 id="list-heading" className="text-xl font-semibold">
             Your medicines
           </h2>
+          {medications.length > 0 && (
+            <div className="mt-3">
+              <SearchBox
+                id="medicine-search"
+                label="Search medicines"
+                value={query}
+                onChange={setQuery}
+                resultCount={shown.length}
+                totalCount={medications.length}
+              />
+            </div>
+          )}
           {medications.length === 0 ? (
             <p className="mt-3 text-slate-700">No medicines added yet.</p>
+          ) : shown.length === 0 ? (
+            <p className="mt-3 text-slate-700">No medicines match “{query}”.</p>
           ) : (
             <ul className="mt-3 space-y-2">
-              {medications.map((med) => (
+              {shown.map((med) => (
                 <li
                   key={med.id}
                   className={`rounded-xl border bg-white p-4 ${
