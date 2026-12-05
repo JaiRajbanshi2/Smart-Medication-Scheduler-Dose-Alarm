@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import {
   dateKey,
@@ -6,32 +6,21 @@ import {
   formatDate,
   formatTime,
   timeOfDay,
-  type DoseLog,
   type DoseStatus,
 } from './schedule';
-import { loadLog, saveLog } from './storage';
 import { primaryButton, secondaryButton } from './ui';
+import { useDoseLog } from './useDoseLog';
 import { useMedications } from './useMedications';
+import { useNow } from './useNow';
 
 const linkClass =
   'font-semibold text-blue-700 underline hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
 
-function useNow(intervalMs = 15_000): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
-
 /** Today's doses and the dose alarm. Medicines are managed on /medicines. */
 export default function Scheduler() {
   const { medications } = useMedications();
-  const [log, setLog] = useState<DoseLog>(loadLog);
+  const { log, setStatus } = useDoseLog();
   const now = useNow();
-
-  useEffect(() => saveLog(log), [log]);
 
   const today = dateKey(now);
   const currentTime = timeOfDay(now);
@@ -58,12 +47,7 @@ export default function Scheduler() {
   }, [dueDoses, today]);
 
   function markDose(key: string, status: DoseStatus | null) {
-    setLog((prev) => {
-      const day = { ...(prev[today] ?? {}) };
-      if (status) day[key] = status;
-      else delete day[key];
-      return { ...prev, [today]: day };
-    });
+    setStatus(today, key, status);
   }
 
   return (
