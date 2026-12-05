@@ -30,7 +30,7 @@ export default function LandingPage() {
         Skip to main content
       </a>
 
-      <main id="main" className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24">
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
             {APP_NAME}
