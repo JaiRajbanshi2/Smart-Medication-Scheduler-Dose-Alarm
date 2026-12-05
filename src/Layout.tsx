@@ -32,6 +32,11 @@ export default function Layout() {
               </NavLink>
             </li>
             <li>
+              <NavLink to="/today" className={navLinkClass}>
+                Today
+              </NavLink>
+            </li>
+            <li>
               <NavLink to="/medicines" className={navLinkClass}>
                 Medicines
               </NavLink>
