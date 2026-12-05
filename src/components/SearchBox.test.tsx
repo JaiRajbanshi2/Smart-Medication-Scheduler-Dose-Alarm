@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import MedicinesPage from '../pages/MedicinesPage';
 import TodayPage from '../pages/TodayPage';
-import { saveMedications } from '../scheduler/storage';
+import { dateKey } from '../scheduler/schedule';
+import { saveLog, saveMedications } from '../scheduler/storage';
 import { matchesSearch } from './SearchBox';
 
 test('matchesSearch ignores case and needs every word', () => {
@@ -13,7 +15,20 @@ test('matchesSearch ignores case and needs every word', () => {
 });
 
 test('Today page search filters the list and shows the count', () => {
-  render(<TodayPage />);
+  localStorage.clear();
+  // No start date means every day, so all four are due today.
+  saveMedications([
+    { id: 'a', name: 'Vitamin D', dose: '1 tablet', times: ['08:00'] },
+    { id: 'b', name: 'Example Med A', dose: '5 ml', times: ['13:00'] },
+    { id: 'c', name: 'Fish oil', dose: '2 capsules', times: ['09:30'] },
+    { id: 'd', name: 'Example Med B', dose: '1 tablet', times: ['21:00'] },
+  ]);
+  saveLog({ [dateKey(new Date())]: { 'a@08:00': 'taken' } });
+  render(
+    <MemoryRouter>
+      <TodayPage />
+    </MemoryRouter>,
+  );
 
   fireEvent.change(screen.getByLabelText('Search today’s medicines'), {
     target: { value: 'example' },
