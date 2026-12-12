@@ -19,3 +19,10 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+# Local development: `npm run dev` (netlify dev) serves the app and /api on http://localhost:8888
+[dev]
+  command = "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort"
+  targetPort = 5173
+  port = 8888
+  framework = "#custom"

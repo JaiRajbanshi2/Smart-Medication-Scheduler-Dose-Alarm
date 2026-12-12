@@ -1,0 +1,71 @@
+// Database tables (see docs/data-model.md). Made-up data only.
+import {
+  date,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+const timestamps = {
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  // Filled in week 6 (Sign in with Google); null for the demo user.
+  googleSub: text('google_sub').unique(),
+  email: text('email'),
+  ...timestamps,
+});
+
+export const medicines = pgTable(
+  'medicines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    dose: text('dose').notNull(),
+    times: text('times').array().notNull(),
+    repeat: text('repeat').notNull(), // 'once' | 'daily' | 'weekly'
+    startDate: date('start_date', { mode: 'string' }).notNull(),
+    endDate: date('end_date', { mode: 'string' }),
+    ...timestamps,
+  },
+  (t) => [index('medicines_user_id_idx').on(t.userId)],
+);
+
+export const doseLogs = pgTable(
+  'dose_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    medicineId: uuid('medicine_id')
+      .notNull()
+      .references(() => medicines.id, { onDelete: 'cascade' }),
+    date: date('date', { mode: 'string' }).notNull(), // user's local date
+    time: text('time').notNull(), // 'HH:MM'
+    status: text('status').notNull(), // 'taken' | 'skipped'
+    ...timestamps,
+  },
+  (t) => [
+    unique('dose_logs_medicine_date_time_unique').on(
+      t.medicineId,
+      t.date,
+      t.time,
+    ),
+    index('dose_logs_user_date_idx').on(t.userId, t.date),
+  ],
+);

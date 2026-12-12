@@ -5,6 +5,7 @@ import TodayPage from '../pages/TodayPage';
 import { dateKey } from '../scheduler/schedule';
 import { saveLog, saveMedications } from '../scheduler/storage';
 import { matchesSearch } from './SearchBox';
+import { settle } from '../test/settle';
 
 test('matchesSearch ignores case and needs every word', () => {
   expect(matchesSearch('', 'Vitamin D')).toBe(true);
@@ -14,7 +15,7 @@ test('matchesSearch ignores case and needs every word', () => {
   expect(matchesSearch('vitamin ml', 'Vitamin D', '1 tablet')).toBe(false);
 });
 
-test('Today page search filters the list and shows the count', () => {
+test('Today page search filters the list and shows the count', async () => {
   localStorage.clear();
   // No start date means every day, so all four are due today.
   saveMedications([
@@ -29,6 +30,7 @@ test('Today page search filters the list and shows the count', () => {
       <TodayPage />
     </MemoryRouter>,
   );
+  await settle();
 
   fireEvent.change(screen.getByLabelText('Search today’s medicines'), {
     target: { value: 'example' },
@@ -40,13 +42,14 @@ test('Today page search filters the list and shows the count', () => {
   expect(screen.getByTestId('taken-summary').textContent).toBe('1 of 4 taken');
 });
 
-test('Medicines page search filters by dose and shows a no-match message', () => {
+test('Medicines page search filters by dose and shows a no-match message', async () => {
   localStorage.clear();
   saveMedications([
     { id: 'a', name: 'Vitamin D', dose: '1 tablet', times: ['08:00'] },
     { id: 'b', name: 'Cough syrup', dose: '5 ml', times: ['20:00'] },
   ]);
   render(<MedicinesPage />);
+  await settle();
   const search = screen.getByLabelText('Search medicines');
 
   fireEvent.change(search, { target: { value: 'ml' } });
