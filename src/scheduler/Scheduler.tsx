@@ -24,8 +24,10 @@ export default function Scheduler() {
   const {
     dayLog: todayLog,
     setStatus,
-    error: saveError,
+    saveError,
     loaded,
+    loadError: dosesLoadError,
+    isSaving,
   } = useDoseLog(today);
 
   const currentTime = timeOfDay(now);
@@ -115,6 +117,10 @@ export default function Scheduler() {
           <p role="alert" className="mt-3 font-medium text-red-700">
             Couldn’t load your medicines. Please refresh the page.
           </p>
+        ) : dosesLoadError ? (
+          <p role="alert" className="mt-3 font-medium text-red-700">
+            Couldn’t load today’s ticks. Please refresh the page.
+          </p>
         ) : doses.length === 0 ? (
           <p className="mt-3 text-slate-700">
             {medications.length === 0 ? (
@@ -169,6 +175,7 @@ export default function Scheduler() {
                       <button
                         type="button"
                         onClick={() => markDose(dose.key, null)}
+                        disabled={!loaded || isSaving(dose.key)}
                         className={secondaryButton}
                         aria-label={`Undo ${label}`}
                       >
@@ -179,6 +186,7 @@ export default function Scheduler() {
                         <button
                           type="button"
                           onClick={() => markDose(dose.key, 'taken')}
+                          disabled={!loaded || isSaving(dose.key)}
                           className={primaryButton}
                           aria-label={`Mark ${label} as taken`}
                         >
@@ -187,6 +195,7 @@ export default function Scheduler() {
                         <button
                           type="button"
                           onClick={() => markDose(dose.key, 'skipped')}
+                          disabled={!loaded || isSaving(dose.key)}
                           className={secondaryButton}
                           aria-label={`Mark ${label} as skipped`}
                         >

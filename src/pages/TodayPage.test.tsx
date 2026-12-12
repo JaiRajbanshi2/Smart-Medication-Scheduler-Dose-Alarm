@@ -224,3 +224,53 @@ describe('messages', () => {
     );
   });
 });
+
+describe('safety when the server is slow or failing', () => {
+  test('if today’s ticks can’t load, no doses are shown as not taken', async () => {
+    const real = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).startsWith('/api/doses')
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : real(input, init),
+    );
+    await setup([vitaminD], { [TODAY]: { 'vit@08:00': 'taken' } });
+
+    expect(
+      screen.getByText('Couldn’t load today’s ticks. Please refresh the page.'),
+    ).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryByTestId('taken-summary')).toBeNull();
+  });
+
+  test('a second tap while saving is ignored, and a failed save is undone', async () => {
+    await setup([vitaminD]);
+    const real = vi.mocked(fetch).getMockImplementation()!;
+    let failSave: () => void = () => {};
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      init?.method === 'PUT'
+        ? new Promise((_, reject) => {
+            failSave = () => reject(new TypeError('Failed to fetch'));
+          })
+        : real(input, init),
+    );
+
+    fireEvent.click(checkbox('Taken: Vitamin D at 8:00 AM'));
+    // Shown straight away, but locked until the server answers.
+    expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(true);
+    expect(checkbox('Taken: Vitamin D at 8:00 AM').disabled).toBe(true);
+    fireEvent.click(checkbox('Taken: Vitamin D at 8:00 AM'));
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === 'PUT').length,
+    ).toBe(1);
+
+    await act(async () => failSave());
+    await settle();
+
+    expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(false);
+    expect(checkbox('Taken: Vitamin D at 8:00 AM').disabled).toBe(false);
+    expect(
+      screen.getByText('Couldn’t save that change. Please try again.'),
+    ).toBeTruthy();
+    expect(loadLog()[TODAY] ?? {}).toEqual({});
+  });
+});

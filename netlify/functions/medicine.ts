@@ -18,7 +18,9 @@ import { idParam, medicineInput } from '../lib/validation';
  */
 export default handle(async (req, params) => {
   const userId = await currentUserId();
-  // Prefer the route param; fall back to the URL in case it's not filled in.
+  // Prefer the route param. `netlify dev` sometimes leaves context.params
+  // empty, so fall back to reading the id from the URL. Don't remove this:
+  // without it, PATCH/DELETE return 405 locally (tested in api.test.ts).
   const rawId =
     params.id ||
     new URL(req.url).pathname.match(/^\/api\/medicines\/([^/]+)\/?$/)?.[1];

@@ -1,5 +1,6 @@
 import type { ZodError } from 'zod';
 import { ensureUser } from './repo';
+import { idParam } from './validation';
 
 export const json = (body: unknown, status = 200) =>
   Response.json(body, { status });
@@ -37,6 +38,9 @@ export async function readJson(req: Request): Promise<unknown> {
 export async function currentUserId(): Promise<string> {
   const id = process.env.DEMO_USER_ID;
   if (!id) throw new Error('DEMO_USER_ID is not configured');
+  if (!idParam.safeParse(id).success) {
+    throw new Error('DEMO_USER_ID must be a uuid');
+  }
   await ensureUser(id);
   return id;
 }

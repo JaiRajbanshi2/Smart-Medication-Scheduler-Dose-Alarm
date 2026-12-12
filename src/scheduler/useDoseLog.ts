@@ -14,7 +14,10 @@ function splitKey(key: string) {
  */
 export function useDoseLog(day: string) {
   const [log, setLog] = useState<{ day: string; doses: DayLog } | null>(null);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState<{ day: string } | null>(null);
+  const [saveError, setSaveError] = useState('');
+  // Doses with a save in progress: no second change until the first finishes.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -25,24 +28,28 @@ export function useDoseLog(day: string) {
         const doses: DayLog = {};
         for (const r of rows) doses[`${r.medicineId}@${r.time}`] = r.status;
         setLog({ day, doses });
+        setLoadError(null);
       })
       .catch(() => {
-        if (!cancelled) setError('Couldn’t load today’s doses.');
+        if (!cancelled) setLoadError({ day });
       });
     return () => {
       cancelled = true;
     };
   }, [day]);
 
-  // Ignore a log that belongs to another day (e.g. just after midnight).
-  const dayLog: DayLog = log?.day === day ? log.doses : {};
+  // Ignore a log (or error) that belongs to another day, e.g. just after midnight.
+  const loaded = log?.day === day;
+  const dayLog: DayLog = loaded ? log.doses : {};
 
   /**
    * Shows the change straight away, then saves it. If saving fails, the
    * change is undone and an error is shown, so the screen never claims a
-   * dose was recorded when it wasn't.
+   * dose was recorded when it wasn't. Ignored while that dose is still saving
+   * or before today's doses have loaded.
    */
   async function setStatus(key: string, status: DoseStatus | null) {
+    if (!loaded || saving.has(key)) return;
     const previous = dayLog[key];
     const apply = (value: DoseStatus | undefined) =>
       setLog((prev) => {
@@ -53,16 +60,30 @@ export function useDoseLog(day: string) {
       });
 
     apply(status ?? undefined);
-    setError('');
+    setSaveError('');
+    setSaving((prev) => new Set(prev).add(key));
     const { medicineId, time } = splitKey(key);
     try {
       if (status) await api.setDose({ medicineId, date: day, time, status });
       else await api.clearDose({ medicineId, date: day, time });
     } catch {
       apply(previous);
-      setError('Couldn’t save that change. Please try again.');
+      setSaveError('Couldn’t save that change. Please try again.');
+    } finally {
+      setSaving((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
     }
   }
 
-  return { dayLog, setStatus, error, loaded: log?.day === day };
+  return {
+    dayLog,
+    setStatus,
+    loaded,
+    loadError: loadError?.day === day && !loaded,
+    saveError,
+    isSaving: (key: string) => saving.has(key),
+  };
 }

@@ -151,6 +151,12 @@ describe('/api/medicines', () => {
     expect(empty.status).toBe(404);
   });
 
+  test('a DEMO_USER_ID that isn’t a uuid gives 500', async () => {
+    process.env.DEMO_USER_ID = 'demo';
+    expect((await medicines(req('GET', '/api/medicines'))).status).toBe(500);
+    expect(mocked.ensureUser).not.toHaveBeenCalled();
+  });
+
   test('missing DEMO_USER_ID gives 500', async () => {
     delete process.env.DEMO_USER_ID;
     expect((await medicines(req('GET', '/api/medicines'))).status).toBe(500);
