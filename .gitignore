@@ -158,3 +158,5 @@ vite.config.ts.timestamp-*
 
 # Netlify CLI local folder (must not be committed)
 .netlify
+.neon
+.mcp.json
