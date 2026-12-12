@@ -16,5 +16,11 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "netlify", "vite.config.ts", "eslint.config.js"]
+  "include": [
+    "src",
+    "netlify",
+    "vite.config.ts",
+    "eslint.config.js",
+    "drizzle.config.ts"
+  ]
 }

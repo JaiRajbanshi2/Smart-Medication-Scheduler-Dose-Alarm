@@ -1,0 +1,112 @@
+// All database queries. Every query that touches user data filters by userId,
+// which always comes from the server, never from the request.
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { doseLogs, medicines, users } from '../../src/db/schema';
+import { getDb } from './db';
+import type { DoseInput, DoseKeyInput, MedicineInput } from './validation';
+
+const medicineColumns = {
+  id: medicines.id,
+  name: medicines.name,
+  dose: medicines.dose,
+  times: medicines.times,
+  repeat: medicines.repeat,
+  startDate: medicines.startDate,
+  endDate: medicines.endDate,
+};
+
+export async function ping(): Promise<boolean> {
+  try {
+    await getDb().execute(sql`select 1`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Make sure the user row exists (the demo user until sign-in arrives). */
+export async function ensureUser(userId: string) {
+  await getDb().insert(users).values({ id: userId }).onConflictDoNothing();
+}
+
+export function listMedicines(userId: string) {
+  return getDb()
+    .select(medicineColumns)
+    .from(medicines)
+    .where(eq(medicines.userId, userId))
+    .orderBy(asc(medicines.createdAt));
+}
+
+export async function createMedicine(userId: string, input: MedicineInput) {
+  const [row] = await getDb()
+    .insert(medicines)
+    .values({ ...input, endDate: input.endDate ?? null, userId })
+    .returning(medicineColumns);
+  return row;
+}
+
+/** Returns undefined when the medicine doesn't exist or isn't this user's. */
+export async function updateMedicine(
+  userId: string,
+  id: string,
+  input: MedicineInput,
+) {
+  const [row] = await getDb()
+    .update(medicines)
+    .set({ ...input, endDate: input.endDate ?? null })
+    .where(and(eq(medicines.id, id), eq(medicines.userId, userId)))
+    .returning(medicineColumns);
+  return row;
+}
+
+/** Returns false when the medicine doesn't exist or isn't this user's. */
+export async function deleteMedicine(userId: string, id: string) {
+  const rows = await getDb()
+    .delete(medicines)
+    .where(and(eq(medicines.id, id), eq(medicines.userId, userId)))
+    .returning({ id: medicines.id });
+  return rows.length > 0;
+}
+
+export function listDoses(userId: string, date: string) {
+  return getDb()
+    .select({
+      medicineId: doseLogs.medicineId,
+      time: doseLogs.time,
+      status: doseLogs.status,
+    })
+    .from(doseLogs)
+    .where(and(eq(doseLogs.userId, userId), eq(doseLogs.date, date)));
+}
+
+/** Returns false when the medicine doesn't exist or isn't this user's. */
+export async function setDose(userId: string, input: DoseInput) {
+  const owned = await getDb()
+    .select({ id: medicines.id })
+    .from(medicines)
+    .where(
+      and(eq(medicines.id, input.medicineId), eq(medicines.userId, userId)),
+    );
+  if (owned.length === 0) return false;
+  await getDb()
+    .insert(doseLogs)
+    .values({ ...input, userId })
+    .onConflictDoUpdate({
+      target: [doseLogs.medicineId, doseLogs.date, doseLogs.time],
+      set: { status: input.status, updatedAt: new Date() },
+    });
+  return true;
+}
+
+export async function clearDose(userId: string, key: DoseKeyInput) {
+  await getDb()
+    .delete(doseLogs)
+    .where(
+      and(
+        eq(doseLogs.userId, userId),
+        eq(doseLogs.medicineId, key.medicineId),
+        eq(doseLogs.date, key.date),
+        eq(doseLogs.time, key.time),
+      ),
+    );
+}
