@@ -1,5 +1,5 @@
 // @vitest-environment node
-import health from './health';
+import health from '../functions/health';
 
 const original = process.env.APP_ENV;
 afterEach(() => {
