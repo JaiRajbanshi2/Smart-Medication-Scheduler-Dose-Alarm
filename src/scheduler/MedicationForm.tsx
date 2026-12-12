@@ -13,7 +13,8 @@ type Props = {
   /** The medication being edited; leave out to add a new one. */
   initial?: Medication;
   submitLabel: string;
-  onSubmit: (med: Medication) => void;
+  /** May be async; if it throws, the form keeps its values and shows the error. */
+  onSubmit: (med: Medication) => void | Promise<void>;
   onCancel?: () => void;
 };
 
@@ -34,13 +35,15 @@ export default function MedicationForm({
   const [repeat, setRepeat] = useState<Repeat>(initial?.repeat ?? 'daily');
   const [endDate, setEndDate] = useState(initial?.endDate ?? '');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   function addTime() {
     if (time && !times.includes(time))
       setTimes((prev) => [...prev, time].sort());
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
+    if (saving) return;
     // A time picked but not yet added with "Add time" counts too.
     const allTimes =
       time && !times.includes(time) ? [...times, time].sort() : times;
@@ -53,15 +56,28 @@ export default function MedicationForm({
       setError('The end date can’t be before the start date.');
       return;
     }
-    onSubmit({
-      id: initial?.id ?? newId(),
-      name: name.trim(),
-      dose: dose.trim(),
-      times: allTimes,
-      repeat,
-      startDate,
-      ...(hasEnd ? { endDate } : {}),
-    });
+    setSaving(true);
+    setError('');
+    try {
+      await onSubmit({
+        // New medicines get their real id from the server.
+        id: initial?.id ?? newId(),
+        name: name.trim(),
+        dose: dose.trim(),
+        times: allTimes,
+        repeat,
+        startDate,
+        ...(hasEnd ? { endDate } : {}),
+      });
+    } catch (err) {
+      // Keep what was typed so nothing is lost.
+      setError(
+        err instanceof Error ? err.message : 'Couldn’t save. Please try again.',
+      );
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
     if (!initial) {
       setName('');
       setDose('');
@@ -75,7 +91,7 @@ export default function MedicationForm({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        handleSubmit();
+        void handleSubmit();
       }}
       noValidate
       className="mt-3 space-y-4 rounded-xl border border-slate-200 bg-white p-4"
@@ -219,8 +235,13 @@ export default function MedicationForm({
         </p>
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" className={`${primaryButton} flex-1`}>
-          {submitLabel}
+        <button
+          type="submit"
+          disabled={saving}
+          aria-disabled={saving}
+          className={`${primaryButton} flex-1 disabled:opacity-60`}
+        >
+          {saving ? 'Saving…' : submitLabel}
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel} className={secondaryButton}>

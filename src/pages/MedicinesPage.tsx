@@ -6,9 +6,15 @@ import { dangerButton, secondaryButton } from '../scheduler/ui';
 import { useMedications } from '../scheduler/useMedications';
 
 export default function MedicinesPage() {
-  const { medications, addMedication, updateMedication, removeMedication } =
-    useMedications();
+  const {
+    medications,
+    status,
+    addMedication,
+    updateMedication,
+    removeMedication,
+  } = useMedications();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState('');
   const editing = medications.find((med) => med.id === editingId);
   const [query, setQuery] = useState('');
   const shown = medications.filter((med) =>
@@ -19,8 +25,8 @@ export default function MedicinesPage() {
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
       <h1 className="text-3xl font-bold sm:text-4xl">Medicines</h1>
       <p className="mt-2 text-slate-700">
-        Add, edit or remove your medicines. Saved in this browser only. Use
-        made-up examples, not real medical information.
+        Add, edit or remove your medicines. Use made-up example data only. Do
+        not enter real medication information.
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
@@ -33,12 +39,13 @@ export default function MedicinesPage() {
             key={editing?.id ?? 'new'}
             initial={editing}
             submitLabel={editing ? 'Save changes' : 'Add medicine'}
-            onSubmit={(med) => {
+            // The form waits for the save and shows any server error itself.
+            onSubmit={async (med) => {
               if (editing) {
-                updateMedication(med);
+                await updateMedication(med);
                 setEditingId(null);
               } else {
-                addMedication(med);
+                await addMedication(med);
               }
             }}
             onCancel={editing ? () => setEditingId(null) : undefined}
@@ -61,7 +68,18 @@ export default function MedicinesPage() {
               />
             </div>
           )}
-          {medications.length === 0 ? (
+          {removeError && (
+            <p role="alert" className="mt-3 font-medium text-red-700">
+              {removeError}
+            </p>
+          )}
+          {status === 'loading' ? (
+            <p className="mt-3 text-slate-700">Loading your medicines…</p>
+          ) : status === 'error' ? (
+            <p role="alert" className="mt-3 font-medium text-red-700">
+              Couldn’t load your medicines. Please refresh the page.
+            </p>
+          ) : medications.length === 0 ? (
             <p className="mt-3 text-slate-700">No medicines added yet.</p>
           ) : shown.length === 0 ? (
             <p className="mt-3 text-slate-700">No medicines match “{query}”.</p>
@@ -96,9 +114,18 @@ export default function MedicinesPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (med.id === editingId) setEditingId(null);
-                        removeMedication(med.id);
+                      onClick={async () => {
+                        setRemoveError('');
+                        try {
+                          await removeMedication(med.id);
+                          if (med.id === editingId) setEditingId(null);
+                        } catch (error) {
+                          setRemoveError(
+                            error instanceof Error
+                              ? error.message
+                              : 'Couldn’t remove that medicine.',
+                          );
+                        }
                       }}
                       className={dangerButton}
                       aria-label={`Remove ${med.name}`}

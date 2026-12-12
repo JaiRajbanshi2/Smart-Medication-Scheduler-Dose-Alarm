@@ -4,6 +4,7 @@ import Scheduler from './Scheduler';
 import TodayPage from '../pages/TodayPage';
 import { dosesForDay, isScheduledOn, type Medication } from './schedule';
 import { loadLog, loadMedications, saveMedications } from './storage';
+import { settle } from '../test/settle';
 
 // Saturday 5 Dec 2026, 07:00 local time (before any dose so Home shows buttons).
 const TODAY = '2026-12-05';
@@ -68,7 +69,7 @@ describe('storage with bad data', () => {
     expect(loadMedications()).toEqual([]);
   });
 
-  test('/today still renders when the dose log is corrupted', () => {
+  test('/today still renders when the dose log is corrupted', async () => {
     saveMedications([{ ...weekly, repeat: 'daily' }]);
     localStorage.setItem('sms.doseLog', '{not json');
     render(
@@ -76,21 +77,24 @@ describe('storage with bad data', () => {
         <TodayPage />
       </MemoryRouter>,
     );
+    await settle();
     expect(screen.getByText('0 of 1 taken')).toBeTruthy();
   });
 });
 
 describe('Home and /today share ticks', () => {
-  test('a dose ticked on /today shows as Taken with Undo on Home', () => {
+  test('a dose ticked on /today shows as Taken with Undo on Home', async () => {
     saveMedications([{ ...weekly, repeat: 'daily' }]);
     const today = render(
       <MemoryRouter>
         <TodayPage />
       </MemoryRouter>,
     );
+    await settle();
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Weekly Med at 9:00 AM/ }),
     );
+    await settle();
     expect(loadLog()[TODAY]).toEqual({ 'wk@09:00': 'taken' });
     today.unmount();
 
@@ -99,6 +103,7 @@ describe('Home and /today share ticks', () => {
         <Scheduler />
       </MemoryRouter>,
     );
+    await settle();
     expect(
       screen.getByRole('button', { name: 'Undo Weekly Med at 9:00 AM' }),
     ).toBeTruthy();
@@ -106,10 +111,11 @@ describe('Home and /today share ticks', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Undo Weekly Med at 9:00 AM' }),
     );
+    await settle();
     expect(loadLog()[TODAY]).toEqual({});
   });
 
-  test('two medicines at the same time are ticked independently', () => {
+  test('two medicines at the same time are ticked independently', async () => {
     saveMedications([
       { ...weekly, id: 'a', name: 'Zinc', repeat: 'daily' },
       { ...weekly, id: 'b', name: 'Aspirin', repeat: 'daily' },
@@ -119,9 +125,11 @@ describe('Home and /today share ticks', () => {
         <TodayPage />
       </MemoryRouter>,
     );
+    await settle();
     const list = screen.getByRole('list', { name: 'Today’s medicines' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     fireEvent.click(screen.getByRole('checkbox', { name: /Zinc at 9:00 AM/ }));
+    await settle();
     expect(
       (
         screen.getByRole('checkbox', {
@@ -134,7 +142,7 @@ describe('Home and /today share ticks', () => {
 });
 
 describe('storage with valid JSON of the wrong shape', () => {
-  test('/today renders when the dose log is the JSON value null', () => {
+  test('/today renders when the dose log is the JSON value null', async () => {
     saveMedications([{ ...weekly, repeat: 'daily' }]);
     localStorage.setItem('sms.doseLog', 'null');
     render(
@@ -142,6 +150,7 @@ describe('storage with valid JSON of the wrong shape', () => {
         <TodayPage />
       </MemoryRouter>,
     );
+    await settle();
     expect(screen.getByText('0 of 1 taken')).toBeTruthy();
   });
 });
