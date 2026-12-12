@@ -53,10 +53,14 @@ From the stack in [CLAUDE.md](../CLAUDE.md). None of this is built yet.
 - Storing or processing real patient or health records.
 - Real payments.
 
+## Decisions
+
+- **Payments unlock (#8):** a one-time "Supporter" tip in Stripe test mode. It unlocks only a thank-you badge. Adding and viewing medicines, the Today checklist, alarms, Taken/Skip/Undo and the disclaimer stay free for everyone, always.
+- **Browser medicines on first sign-in (#5):** never moved silently. On first sign-in, ask once whether to copy them to the account ("Copy" / "Not now"). The browser copy is cleared only after the server confirms the save.
+- **Analytics package (#7):** `posthog-js`, PostHog's official SDK, is approved. Tracking starts only after the user clicks "Allow", and no health data is ever sent.
+- **Editing medicines:** done. Medicines can be edited on the Medicines page.
+
 ## Open questions
 
-- What should payments unlock (e.g. a premium feature)? Nothing paid has been defined yet.
-- Once accounts exist, should browser-saved medications be moved to the account on first sign-in?
 - Should reminders go beyond the open page (browser notifications or email), and how would that work with the "no real patient data" rule?
 - Do we need a history view of past days, and how far back?
-- Should medications be editable instead of remove-and-re-add?
