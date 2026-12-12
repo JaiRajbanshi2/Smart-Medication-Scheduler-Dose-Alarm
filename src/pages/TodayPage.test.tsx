@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import TodayPage from './TodayPage';
+import { settle } from '../test/settle';
 import type { DoseLog, Medication } from '../scheduler/schedule';
 import { loadLog, saveLog, saveMedications } from '../scheduler/storage';
 
@@ -16,14 +17,16 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-function setup(medications: Medication[], log: DoseLog = {}) {
+async function setup(medications: Medication[], log: DoseLog = {}) {
   saveMedications(medications);
   saveLog(log);
-  return render(
+  const result = render(
     <MemoryRouter>
       <TodayPage />
     </MemoryRouter>,
   );
+  await settle();
+  return result;
 }
 
 const vitaminD: Medication = {
@@ -46,8 +49,8 @@ function checkbox(name: string) {
 }
 
 describe('which doses are listed', () => {
-  test('follows each medicine’s schedule and sorts by time', () => {
-    setup([
+  test('follows each medicine’s schedule and sorts by time', async () => {
+    await setup([
       vitaminD,
       // Weekly, started on a Saturday: due today.
       {
@@ -105,16 +108,17 @@ describe('which doses are listed', () => {
     expect(screen.queryByText(/Friday Med|Ended Med|Future Med/)).toBeNull();
   });
 
-  test('shows no mock data', () => {
-    setup([vitaminD]);
+  test('shows no mock data', async () => {
+    await setup([vitaminD]);
     expect(screen.queryByText(/Example Med|Fish oil/)).toBeNull();
   });
 });
 
 describe('ticking doses', () => {
-  test('a tick is saved and still there after a refresh', () => {
-    const { unmount } = setup([vitaminD]);
+  test('a tick is saved and still there after a refresh', async () => {
+    const { unmount } = await setup([vitaminD]);
     fireEvent.click(checkbox('Taken: Vitamin D at 8:00 AM'));
+    await settle();
 
     expect(loadLog()[TODAY]).toEqual({ 'vit@08:00': 'taken' });
     expect(screen.getByTestId('taken-summary').textContent).toBe(
@@ -128,13 +132,15 @@ describe('ticking doses', () => {
         <TodayPage />
       </MemoryRouter>,
     );
+    await settle();
     expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(true);
     expect(checkbox('Taken: Vitamin D at 8:00 PM').checked).toBe(false);
   });
 
-  test('unticking clears the saved tick', () => {
-    setup([vitaminD], { [TODAY]: { 'vit@08:00': 'taken' } });
+  test('unticking clears the saved tick', async () => {
+    await setup([vitaminD], { [TODAY]: { 'vit@08:00': 'taken' } });
     fireEvent.click(checkbox('Taken: Vitamin D at 8:00 AM'));
+    await settle();
 
     expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(false);
     expect(loadLog()[TODAY]).toEqual({});
@@ -145,17 +151,18 @@ describe('ticking doses', () => {
 });
 
 describe('a fresh checklist every day', () => {
-  test('yesterday’s ticks are not shown today', () => {
-    setup([vitaminD], { [YESTERDAY]: { 'vit@08:00': 'taken' } });
+  test('yesterday’s ticks are not shown today', async () => {
+    await setup([vitaminD], { [YESTERDAY]: { 'vit@08:00': 'taken' } });
     expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(false);
   });
 
-  test('moves to the new day after midnight without a refresh', () => {
+  test('moves to the new day after midnight without a refresh', async () => {
     vi.setSystemTime(new Date(2026, 11, 5, 23, 59, 50));
-    setup([vitaminD], { [TODAY]: { 'vit@08:00': 'taken' } });
+    await setup([vitaminD], { [TODAY]: { 'vit@08:00': 'taken' } });
     expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(true);
 
     act(() => vi.advanceTimersByTime(30_000));
+    await settle();
 
     expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(false);
     // Date format depends on the computer's language ("6 Dec" or "Dec 6").
@@ -164,13 +171,13 @@ describe('a fresh checklist every day', () => {
 });
 
 describe('shared with the Home page', () => {
-  test('a dose marked Taken on Home is ticked here', () => {
-    setup([vitaminD], { [TODAY]: { 'vit@20:00': 'taken' } });
+  test('a dose marked Taken on Home is ticked here', async () => {
+    await setup([vitaminD], { [TODAY]: { 'vit@20:00': 'taken' } });
     expect(checkbox('Taken: Vitamin D at 8:00 PM').checked).toBe(true);
   });
 
-  test('a Skipped dose shows a label, is not counted, and can be ticked', () => {
-    setup([vitaminD], { [TODAY]: { 'vit@08:00': 'skipped' } });
+  test('a Skipped dose shows a label, is not counted, and can be ticked', async () => {
+    await setup([vitaminD], { [TODAY]: { 'vit@08:00': 'skipped' } });
     expect(screen.getByText(/Skipped/)).toBeTruthy();
     expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(false);
     expect(screen.getByTestId('taken-summary').textContent).toBe(
@@ -178,13 +185,14 @@ describe('shared with the Home page', () => {
     );
 
     fireEvent.click(checkbox('Taken: Vitamin D at 8:00 AM'));
+    await settle();
     expect(loadLog()[TODAY]).toEqual({ 'vit@08:00': 'taken' });
   });
 });
 
 describe('messages', () => {
-  test('no medicines links to the Medicines page', () => {
-    setup([]);
+  test('no medicines links to the Medicines page', async () => {
+    await setup([]);
     expect(
       screen
         .getByRole('link', { name: 'Add one on the Medicines page' })
@@ -192,21 +200,22 @@ describe('messages', () => {
     ).toBe('/medicines');
   });
 
-  test('medicines but nothing today', () => {
-    setup([{ ...vitaminD, startDate: '2026-12-10' }]);
+  test('medicines but nothing today', async () => {
+    await setup([{ ...vitaminD, startDate: '2026-12-10' }]);
     expect(screen.getByText('Nothing scheduled for today.')).toBeTruthy();
   });
 
-  test('a search with no matches says so', () => {
-    setup([vitaminD]);
+  test('a search with no matches says so', async () => {
+    await setup([vitaminD]);
     fireEvent.change(screen.getByLabelText('Search today’s medicines'), {
       target: { value: 'zzz' },
     });
+    await settle();
     expect(screen.getByText('No medicines match “zzz”.')).toBeTruthy();
   });
 
-  test('a tick for a removed or changed time does not appear on another dose', () => {
-    setup([vitaminD], {
+  test('a tick for a removed or changed time does not appear on another dose', async () => {
+    await setup([vitaminD], {
       [TODAY]: { 'vit@07:00': 'taken', 'gone@08:00': 'taken' },
     });
     expect(checkbox('Taken: Vitamin D at 8:00 AM').checked).toBe(false);

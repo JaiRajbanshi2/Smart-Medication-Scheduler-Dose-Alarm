@@ -18,21 +18,30 @@ const linkClass =
 
 /** Today's doses and the dose alarm. Medicines are managed on /medicines. */
 export default function Scheduler() {
-  const { medications } = useMedications();
-  const { log, setStatus } = useDoseLog();
+  const { medications, status: loadStatus } = useMedications();
   const now = useNow();
-
   const today = dateKey(now);
+  const {
+    dayLog: todayLog,
+    setStatus,
+    error: saveError,
+    loaded,
+  } = useDoseLog(today);
+
   const currentTime = timeOfDay(now);
-  const todayLog = useMemo(() => log[today] ?? {}, [log, today]);
   const doses = useMemo(
     () => dosesForDay(medications, today),
     [medications, today],
   );
+  // Wait until today's ticks have loaded, so already-taken doses don't alarm.
   const dueDoses = useMemo(
     () =>
-      doses.filter((dose) => dose.time <= currentTime && !todayLog[dose.key]),
-    [doses, currentTime, todayLog],
+      loaded
+        ? doses.filter(
+            (dose) => dose.time <= currentTime && !todayLog[dose.key],
+          )
+        : [],
+    [doses, currentTime, todayLog, loaded],
   );
 
   // Alarm: beep once for each dose the moment it becomes due.
@@ -47,7 +56,7 @@ export default function Scheduler() {
   }, [dueDoses, today]);
 
   function markDose(key: string, status: DoseStatus | null) {
-    setStatus(today, key, status);
+    void setStatus(key, status);
   }
 
   return (
@@ -59,7 +68,8 @@ export default function Scheduler() {
         Your schedule
       </h2>
       <p className="mt-2 text-center text-slate-700">
-        Saved in this browser only. Keep this page open to get dose alarms.
+        Keep this page open to get dose alarms. Use made-up example medicines
+        only.
       </p>
 
       <div role="alert" className="mt-6">
@@ -94,7 +104,18 @@ export default function Scheduler() {
             Manage medicines
           </Link>
         </div>
-        {doses.length === 0 ? (
+        {saveError && (
+          <p role="alert" className="mt-3 font-medium text-red-700">
+            {saveError}
+          </p>
+        )}
+        {loadStatus === 'loading' ? (
+          <p className="mt-3 text-slate-700">Loading your medicines…</p>
+        ) : loadStatus === 'error' ? (
+          <p role="alert" className="mt-3 font-medium text-red-700">
+            Couldn’t load your medicines. Please refresh the page.
+          </p>
+        ) : doses.length === 0 ? (
           <p className="mt-3 text-slate-700">
             {medications.length === 0 ? (
               <>
