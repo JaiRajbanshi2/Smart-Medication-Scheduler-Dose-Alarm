@@ -16,12 +16,18 @@ const linkClass =
 
 /** A checklist of today's doses. Ticks are shared with the Home page. */
 export default function TodayPage() {
-  const { medications } = useMedications();
-  const { log, setStatus } = useDoseLog();
+  const { medications, status: loadStatus } = useMedications();
   // Re-renders regularly, so the page moves to the new day after midnight.
   const now = useNow();
   const today = dateKey(now);
-  const todayLog = log[today] ?? {};
+  const {
+    dayLog: todayLog,
+    setStatus,
+    loaded: dosesLoaded,
+    loadError: dosesLoadError,
+    saveError,
+    isSaving,
+  } = useDoseLog(today);
 
   const doses = dosesForDay(medications, today);
   const takenCount = doses.filter(
@@ -34,7 +40,7 @@ export default function TodayPage() {
 
   function toggleTaken(key: string) {
     // Ticking marks it Taken (even if it was Skipped); unticking clears it, like Undo on Home.
-    setStatus(today, key, todayLog[key] === 'taken' ? null : 'taken');
+    void setStatus(key, todayLog[key] === 'taken' ? null : 'taken');
   }
 
   return (
@@ -45,7 +51,7 @@ export default function TodayPage() {
         Use made-up example medicines only.
       </p>
 
-      {doses.length > 0 && (
+      {doses.length > 0 && dosesLoaded && (
         <>
           <p
             className="mt-6 text-lg font-semibold"
@@ -67,7 +73,19 @@ export default function TodayPage() {
         </>
       )}
 
-      {medications.length === 0 ? (
+      {saveError && (
+        <p role="alert" className="mt-4 font-medium text-red-700">
+          {saveError}
+        </p>
+      )}
+
+      {loadStatus === 'loading' ? (
+        <p className="mt-6 text-slate-700">Loading your medicines…</p>
+      ) : loadStatus === 'error' ? (
+        <p role="alert" className="mt-6 font-medium text-red-700">
+          Couldn’t load your medicines. Please refresh the page.
+        </p>
+      ) : medications.length === 0 ? (
         <p className="mt-6 text-slate-700">
           No medicines yet.{' '}
           <Link to="/medicines" className={linkClass}>
@@ -77,6 +95,13 @@ export default function TodayPage() {
         </p>
       ) : doses.length === 0 ? (
         <p className="mt-6 text-slate-700">Nothing scheduled for today.</p>
+      ) : dosesLoadError ? (
+        // Never show doses as "not taken" when we don't actually know.
+        <p role="alert" className="mt-6 font-medium text-red-700">
+          Couldn’t load today’s ticks. Please refresh the page.
+        </p>
+      ) : !dosesLoaded ? (
+        <p className="mt-6 text-slate-700">Loading your medicines…</p>
       ) : shown.length === 0 ? (
         <p className="mt-4 text-slate-700">No medicines match “{query}”.</p>
       ) : (
@@ -116,6 +141,7 @@ export default function TodayPage() {
                     id={checkboxId}
                     type="checkbox"
                     checked={taken}
+                    disabled={isSaving(dose.key)}
                     onChange={() => toggleTaken(dose.key)}
                     className="h-5 w-5 accent-green-700"
                   />
