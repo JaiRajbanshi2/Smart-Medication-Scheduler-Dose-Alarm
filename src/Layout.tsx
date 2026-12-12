@@ -41,6 +41,11 @@ export default function Layout() {
                 Medicines
               </NavLink>
             </li>
+            <li>
+              <NavLink to="/about" className={navLinkClass}>
+                About
+              </NavLink>
+            </li>
           </ul>
         </nav>
       </header>
