@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { track } from '../analytics/analytics';
 import SearchBox, { matchesSearch } from '../components/SearchBox';
 import MedicationForm from '../scheduler/MedicationForm';
 import { describeSchedule, formatTime } from '../scheduler/schedule';
@@ -46,6 +47,7 @@ export default function MedicinesPage() {
                 setEditingId(null);
               } else {
                 await addMedication(med);
+                track('medicine_added', { repeat: med.repeat ?? 'daily' });
               }
             }}
             onCancel={editing ? () => setEditingId(null) : undefined}
@@ -118,6 +120,7 @@ export default function MedicinesPage() {
                         setRemoveError('');
                         try {
                           await removeMedication(med.id);
+                          track('medicine_removed');
                           if (med.id === editingId) setEditingId(null);
                         } catch (error) {
                           setRemoveError(

@@ -6,6 +6,7 @@ import AboutPage from './pages/AboutPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import MedicinesPage from './pages/MedicinesPage';
+import SupportPage from './pages/SupportPage';
 import TodayPage from './pages/TodayPage';
 
 export default function App() {
@@ -28,6 +29,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <MedicinesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="support"
+            element={
+              <RequireAuth>
+                <SupportPage />
               </RequireAuth>
             }
           />

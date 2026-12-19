@@ -14,7 +14,7 @@ export default handle(async (req) => {
   const userId = await requireUser(req);
   const user = await getUser(userId);
   if (!user) throw new HttpError(json({ error: 'Not signed in' }, 401));
-  return json({ email: user.email });
+  return json({ id: userId, email: user.email, isPremium: user.isPremium });
 });
 
 export const config: Config = {
