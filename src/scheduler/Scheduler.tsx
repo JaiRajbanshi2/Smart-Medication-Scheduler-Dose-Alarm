@@ -8,6 +8,7 @@ import {
   timeOfDay,
   type DoseStatus,
 } from './schedule';
+import { track } from '../analytics/analytics';
 import { primaryButton, secondaryButton } from './ui';
 import { useDoseLog } from './useDoseLog';
 import { useMedications } from './useMedications';
@@ -59,6 +60,7 @@ export default function Scheduler() {
 
   function markDose(key: string, status: DoseStatus | null) {
     void setStatus(key, status);
+    track('dose_marked', { status: status ?? 'undone', page: 'home' });
   }
 
   return (

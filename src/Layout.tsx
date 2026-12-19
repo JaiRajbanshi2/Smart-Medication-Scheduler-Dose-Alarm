@@ -1,4 +1,7 @@
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { track } from './analytics/analytics';
+import ConsentBanner from './analytics/ConsentBanner';
 import { useAuth } from './auth/AuthContext';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -11,6 +14,13 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 /** Shared page frame: skip link, nav bar, main content and disclaimer footer. */
 export default function Layout() {
   const { auth, signOut } = useAuth();
+  const location = useLocation();
+  const [consentOpen, setConsentOpen] = useState(false);
+
+  // One page view per page, path only (never query strings).
+  useEffect(() => {
+    track('$pageview', { path: location.pathname });
+  }, [location.pathname]);
   const navigate = useNavigate();
 
   return (
@@ -87,7 +97,15 @@ export default function Layout() {
           For education only. Not medical advice. In an emergency, call your
           local emergency number.
         </p>
+        <button
+          type="button"
+          onClick={() => setConsentOpen(true)}
+          className="mt-2 underline hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        >
+          Analytics settings
+        </button>
       </footer>
+      <ConsentBanner open={consentOpen} onClose={() => setConsentOpen(false)} />
     </div>
   );
 }
