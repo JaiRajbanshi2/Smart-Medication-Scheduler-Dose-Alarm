@@ -36,8 +36,25 @@ export async function findOrCreateUser(googleSub: string, email: string) {
       target: users.googleSub,
       set: { email, updatedAt: new Date() },
     })
-    .returning({ id: users.id });
-  return row!.id;
+    .returning({ id: users.id, sessionVersion: users.sessionVersion });
+  return row!;
+}
+
+/** The user's current session version, or undefined if the user doesn't exist. */
+export async function getSessionVersion(userId: string) {
+  const [row] = await getDb()
+    .select({ v: users.sessionVersion })
+    .from(users)
+    .where(eq(users.id, userId));
+  return row?.v;
+}
+
+/** Ends every session of this user (used by sign-out). */
+export async function endAllSessions(userId: string) {
+  await getDb()
+    .update(users)
+    .set({ sessionVersion: sql`${users.sessionVersion} + 1` })
+    .where(eq(users.id, userId));
 }
 
 /** The signed-in user's email, or undefined if the user no longer exists. */

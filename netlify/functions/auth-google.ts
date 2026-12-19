@@ -41,8 +41,8 @@ export default handle(async (req) => {
     return json({ error: 'Sign-in failed, please try again.' }, 401);
   }
 
-  const userId = await findOrCreateUser(google.sub, google.email);
-  const token = await createSessionToken(userId);
+  const user = await findOrCreateUser(google.sub, google.email);
+  const token = await createSessionToken(user.id, user.sessionVersion);
   return json({ email: google.email }, 200, {
     'Set-Cookie': sessionCookie(token),
   });

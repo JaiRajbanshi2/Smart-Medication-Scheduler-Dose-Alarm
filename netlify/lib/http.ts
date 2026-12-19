@@ -1,5 +1,6 @@
 import type { ZodError } from 'zod';
 import { readCookie, SESSION_COOKIE, verifySessionToken } from './session';
+import { getSessionVersion } from './repo';
 import { idParam } from './validation';
 
 export const json = (body: unknown, status = 200, headers?: HeadersInit) =>
@@ -44,12 +45,20 @@ export async function readJson(req: Request): Promise<unknown> {
  * from the request body or URL. No valid session -> 401.
  */
 export async function requireUser(req: Request): Promise<string> {
+  const notSignedIn = () =>
+    new HttpError(json({ error: 'Not signed in' }, 401));
   const token = readCookie(req, SESSION_COOKIE);
-  const userId = token ? await verifySessionToken(token) : null;
-  if (!userId || !idParam.safeParse(userId).success) {
-    throw new HttpError(json({ error: 'Not signed in' }, 401));
+  const session = token ? await verifySessionToken(token) : null;
+  if (!session || !idParam.safeParse(session.userId).success) {
+    throw notSignedIn();
   }
-  return userId;
+  // The user must still exist, and the session must not have been ended by
+  // signing out (signing out increases the stored version).
+  const current = await getSessionVersion(session.userId);
+  if (current === undefined || current !== session.version) {
+    throw notSignedIn();
+  }
+  return session.userId;
 }
 
 /**

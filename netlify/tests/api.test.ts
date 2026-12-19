@@ -11,6 +11,8 @@ vi.mock('../lib/repo', () => ({
   ping: vi.fn(),
   findOrCreateUser: vi.fn(),
   getUser: vi.fn(),
+  getSessionVersion: vi.fn(async () => 0),
+  endAllSessions: vi.fn(),
   listMedicines: vi.fn(),
   createMedicine: vi.fn(),
   updateMedicine: vi.fn(),
@@ -46,11 +48,12 @@ function req(method: string, path: string, body?: unknown, signedIn = true) {
 
 beforeAll(async () => {
   process.env.SESSION_SECRET = 'test-secret-that-is-at-least-32-chars-long';
-  cookie = `sms_session=${await createSessionToken(USER)}`;
+  cookie = `sms_session=${await createSessionToken(USER, 0)}`;
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocked.getSessionVersion.mockResolvedValue(0);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 

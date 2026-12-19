@@ -14,8 +14,11 @@ function secretKey() {
   return new TextEncoder().encode(secret);
 }
 
-export function createSessionToken(userId: string): Promise<string> {
-  return new SignJWT({})
+export function createSessionToken(
+  userId: string,
+  version: number,
+): Promise<string> {
+  return new SignJWT({ v: version })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(userId)
     .setIssuedAt()
@@ -23,15 +26,17 @@ export function createSessionToken(userId: string): Promise<string> {
     .sign(secretKey());
 }
 
-/** The user id inside a valid, unexpired session token; otherwise null. */
+/** The user id and session version in a valid, unexpired token; otherwise null. */
 export async function verifySessionToken(
   token: string,
-): Promise<string | null> {
+): Promise<{ userId: string; version: number } | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey(), {
       algorithms: ['HS256'],
     });
-    return typeof payload.sub === 'string' ? payload.sub : null;
+    return typeof payload.sub === 'string' && typeof payload.v === 'number'
+      ? { userId: payload.sub, version: payload.v }
+      : null;
   } catch (error) {
     // A missing SESSION_SECRET is a server problem, not a bad cookie.
     if (error instanceof Error && error.message.includes('SESSION_SECRET')) {

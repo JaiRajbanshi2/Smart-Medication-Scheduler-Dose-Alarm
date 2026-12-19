@@ -25,11 +25,19 @@ vi.mock('../lib/verify', () => ({
 // like the real queries do, so we can check one user can't reach another's data.
 type Med = { id: string; userId: string; name: string };
 type Dose = { userId: string; medicineId: string; date: string; time: string };
-const db = { meds: [] as Med[], doses: [] as Dose[] };
+const db = {
+  meds: [] as Med[],
+  doses: [] as Dose[],
+  versions: {} as Record<string, number>, // user id -> session version
+};
 vi.mock('../lib/repo', () => ({
   ping: vi.fn(),
   findOrCreateUser: vi.fn(),
   getUser: vi.fn(),
+  getSessionVersion: vi.fn(async (userId: string) => db.versions[userId]),
+  endAllSessions: vi.fn(async (userId: string) => {
+    db.versions[userId] = (db.versions[userId] ?? 0) + 1;
+  }),
   listMedicines: vi.fn(async (userId: string) =>
     db.meds.filter((m) => m.userId === userId),
   ),
@@ -93,7 +101,7 @@ async function as(
     'content-type': 'application/json',
   };
   if (userId)
-    headers.cookie = `sms_session=${await createSessionToken(userId)}`;
+    headers.cookie = `sms_session=${await createSessionToken(userId, db.versions[userId] ?? 0)}`;
   return new Request(`https://app.example${path}`, {
     method,
     headers,
@@ -106,6 +114,7 @@ beforeEach(() => {
   process.env.APP_ENV = 'production';
   db.meds = [];
   db.doses = [];
+  db.versions = { [ALICE]: 0, [BOB]: 0 };
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -131,8 +140,11 @@ describe('session cookie', () => {
   });
 
   test('a signed token round-trips; a changed or expired one is refused', async () => {
-    const token = await createSessionToken(ALICE);
-    expect(await verifySessionToken(token)).toBe(ALICE);
+    const token = await createSessionToken(ALICE, 0);
+    expect(await verifySessionToken(token)).toEqual({
+      userId: ALICE,
+      version: 0,
+    });
 
     const [head, , sig] = token.split('.');
     const forgedBody = Buffer.from(JSON.stringify({ sub: BOB })).toString(
@@ -140,14 +152,14 @@ describe('session cookie', () => {
     );
     expect(await verifySessionToken(`${head}.${forgedBody}.${sig}`)).toBeNull();
 
-    const expired = await new SignJWT({})
+    const expired = await new SignJWT({ v: 0 })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(ALICE)
       .setExpirationTime(Math.floor(Date.now() / 1000) - 60)
       .sign(new TextEncoder().encode(SECRET));
     expect(await verifySessionToken(expired)).toBeNull();
 
-    const otherSecret = await new SignJWT({})
+    const otherSecret = await new SignJWT({ v: 0 })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(ALICE)
       .setExpirationTime('1h')
@@ -192,7 +204,7 @@ describe('cross-site requests', () => {
         method: 'POST',
         headers: {
           origin: 'https://evil.example',
-          cookie: `sms_session=${await createSessionToken(ALICE)}`,
+          cookie: `sms_session=${await createSessionToken(ALICE, 0)}`,
         },
         body: JSON.stringify(medInput),
       }),
@@ -248,7 +260,10 @@ describe('POST /api/auth/google', () => {
       sub: 'google-123',
       email: 'alice@example.com',
     });
-    vi.mocked(repo.findOrCreateUser).mockResolvedValue(ALICE);
+    vi.mocked(repo.findOrCreateUser).mockResolvedValue({
+      id: ALICE,
+      sessionVersion: 0,
+    });
 
     const res = await post(body);
     expect(res.status).toBe(200);
@@ -260,7 +275,10 @@ describe('POST /api/auth/google', () => {
     const cookie = res.headers.get('set-cookie')!;
     expect(cookie).toContain('HttpOnly');
     const token = /sms_session=([^;]+)/.exec(cookie)![1]!;
-    expect(await verifySessionToken(token)).toBe(ALICE);
+    expect(await verifySessionToken(token)).toEqual({
+      userId: ALICE,
+      version: 0,
+    });
   });
 });
 
@@ -274,10 +292,20 @@ describe('GET /api/auth/me and POST /api/auth/logout', () => {
     );
   });
 
-  test('logout clears the cookie', async () => {
+  test('logout clears the cookie and ends the session on the server', async () => {
+    // A copy of Alice's cookie made before she signs out...
+    const stolen = await as(ALICE, 'GET', '/api/medicines');
     const res = await authLogout(await as(ALICE, 'POST', '/api/auth/logout'));
     expect(res.status).toBe(204);
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+    // ...no longer works.
+    expect((await medicines(stolen)).status).toBe(401);
+  });
+
+  test('a session for a user who no longer exists gives 401', async () => {
+    const req = await as(ALICE, 'GET', '/api/medicines');
+    delete db.versions[ALICE];
+    expect((await medicines(req)).status).toBe(401);
   });
 });
 
