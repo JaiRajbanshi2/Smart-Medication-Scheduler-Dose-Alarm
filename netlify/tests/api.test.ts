@@ -19,7 +19,7 @@ vi.mock('../lib/repo', () => ({
   deleteMedicine: vi.fn(),
   listDoses: vi.fn(),
   setDose: vi.fn(),
-  clearDose: vi.fn(),
+  clearDose: vi.fn(async () => true),
 }));
 const mocked = vi.mocked(repo);
 
