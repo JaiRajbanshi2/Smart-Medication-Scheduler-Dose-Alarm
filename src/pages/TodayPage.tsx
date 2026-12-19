@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { track } from '../analytics/analytics';
 import SearchBox, { matchesSearch } from '../components/SearchBox';
 import {
   dateKey,
@@ -40,7 +41,9 @@ export default function TodayPage() {
 
   function toggleTaken(key: string) {
     // Ticking marks it Taken (even if it was Skipped); unticking clears it, like Undo on Home.
-    void setStatus(key, todayLog[key] === 'taken' ? null : 'taken');
+    const next = todayLog[key] === 'taken' ? null : 'taken';
+    void setStatus(key, next);
+    track('dose_marked', { status: next ?? 'undone', page: 'today' });
   }
 
   return (

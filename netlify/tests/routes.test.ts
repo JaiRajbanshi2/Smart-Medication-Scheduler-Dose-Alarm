@@ -382,12 +382,16 @@ describe('GET /api/auth/me', () => {
   test('returns the signed-in user’s email, never another user’s', async () => {
     vi.mocked(repo.getUser).mockImplementation(async (id: string) =>
       id === ALICE
-        ? { email: 'alice@example.com' }
-        : { email: 'bob@example.com' },
+        ? { email: 'alice@example.com', isPremium: false }
+        : { email: 'bob@example.com', isPremium: false },
     );
     const res = await authMe(await as(BOB, 'GET', '/api/auth/me'));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ email: 'bob@example.com' });
+    expect(await res.json()).toEqual({
+      id: BOB,
+      email: 'bob@example.com',
+      isPremium: false,
+    });
     expect(repo.getUser).toHaveBeenCalledWith(BOB);
   });
 
