@@ -1,11 +1,12 @@
 import type { Config } from '@netlify/functions';
 import {
   badRequest,
-  currentUserId,
   handle,
   json,
   methodNotAllowed,
   readJson,
+  requireSameOrigin,
+  requireUser,
 } from '../lib/http';
 import { createMedicine, listMedicines } from '../lib/repo';
 import { medicineInput } from '../lib/validation';
@@ -16,7 +17,9 @@ import { medicineInput } from '../lib/validation';
  * (Changing or removing one: see medicine.ts)
  */
 export default handle(async (req) => {
-  const userId = await currentUserId();
+  requireSameOrigin(req);
+  // Every query below is limited to this signed-in user.
+  const userId = await requireUser(req);
   if (req.method === 'GET') return json(await listMedicines(userId));
   if (req.method === 'POST') {
     const parsed = medicineInput.safeParse(await readJson(req));

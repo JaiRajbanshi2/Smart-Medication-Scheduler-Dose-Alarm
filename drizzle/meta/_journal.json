@@ -8,6 +8,13 @@
       "when": 1797085016444,
       "tag": "0000_tearful_puppet_master",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797651715394,
+      "tag": "0001_flawless_raider",
+      "breakpoints": true
     }
   ]
 }

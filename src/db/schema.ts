@@ -2,6 +2,7 @@
 import {
   date,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -24,6 +25,9 @@ export const users = pgTable('users', {
   // Filled in week 6 (Sign in with Google); null for the demo user.
   googleSub: text('google_sub').unique(),
   email: text('email'),
+  // Every session cookie carries this number. Signing out increases it, so
+  // all older cookies (even copied ones) stop working at once.
+  sessionVersion: integer('session_version').notNull().default(0),
   ...timestamps,
 });
 

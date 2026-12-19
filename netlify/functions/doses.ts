@@ -1,12 +1,13 @@
 import type { Config } from '@netlify/functions';
 import {
   badRequest,
-  currentUserId,
   handle,
   json,
   methodNotAllowed,
   notFound,
   readJson,
+  requireSameOrigin,
+  requireUser,
 } from '../lib/http';
 import { clearDose, listDoses, setDose } from '../lib/repo';
 import { dateQuery, doseInput, doseKeyInput } from '../lib/validation';
@@ -17,7 +18,9 @@ import { dateQuery, doseInput, doseKeyInput } from '../lib/validation';
  * DELETE /api/doses   { medicineId, date, time }          undo -> 204
  */
 export default handle(async (req) => {
-  const userId = await currentUserId();
+  requireSameOrigin(req);
+  // Every query below is limited to this signed-in user.
+  const userId = await requireUser(req);
 
   if (req.method === 'GET') {
     const date = dateQuery.safeParse(new URL(req.url).searchParams.get('date'));
