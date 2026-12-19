@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useNavigate } from 'react-router';
+import { useAuth } from './auth/AuthContext';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
@@ -9,6 +10,9 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 /** Shared page frame: skip link, nav bar, main content and disclaimer footer. */
 export default function Layout() {
+  const { auth, signOut } = useAuth();
+  const navigate = useNavigate();
+
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
       <a
@@ -47,6 +51,30 @@ export default function Layout() {
               </NavLink>
             </li>
           </ul>
+          <div className="flex items-center gap-2 text-sm">
+            {auth.status === 'signedIn' && (
+              <>
+                {auth.email && (
+                  <span className="text-slate-700">{auth.email}</span>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    navigate('/');
+                  }}
+                  className="rounded-lg border border-slate-400 px-3 py-1.5 font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  Sign out
+                </button>
+              </>
+            )}
+            {auth.status === 'signedOut' && (
+              <NavLink to="/login" className={navLinkClass}>
+                Sign in
+              </NavLink>
+            )}
+          </div>
         </nav>
       </header>
 

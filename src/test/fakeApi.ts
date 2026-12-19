@@ -9,6 +9,10 @@ import {
   saveMedications,
 } from '../scheduler/storage';
 
+const SIGNED_OUT = 'fake.signedOut';
+/** Makes the fake server treat the browser as signed out. */
+export const signOutFake = () => localStorage.setItem(SIGNED_OUT, '1');
+
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -39,6 +43,24 @@ export async function fakeFetch(
     ? (JSON.parse(String(init.body)) as Record<string, unknown>)
     : {};
   const path = url.pathname;
+
+  // Signed in by default; a test can call signOutFake() to be signed out.
+  if (path === '/api/auth/me') {
+    return localStorage.getItem(SIGNED_OUT)
+      ? json({ error: 'Not signed in' }, 401)
+      : json({ email: 'test@example.com' });
+  }
+  if (path === '/api/auth/logout') {
+    localStorage.setItem(SIGNED_OUT, '1');
+    return noContent();
+  }
+  if (path === '/api/auth/google') {
+    localStorage.removeItem(SIGNED_OUT);
+    return json({ email: 'test@example.com' });
+  }
+  if (localStorage.getItem(SIGNED_OUT)) {
+    return json({ error: 'Not signed in' }, 401);
+  }
 
   if (path === '/api/medicines') {
     if (method === 'GET') return json(loadMedications().map(toServer));
