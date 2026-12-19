@@ -387,7 +387,7 @@ describe('GET /api/auth/me', () => {
     );
     const res = await authMe(await as(BOB, 'GET', '/api/auth/me'));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ email: 'bob@example.com' });
+    expect(await res.json()).toEqual({ id: BOB, email: 'bob@example.com' });
     expect(repo.getUser).toHaveBeenCalledWith(BOB);
   });
 

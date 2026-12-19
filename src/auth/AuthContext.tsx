@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { forgetUser, identify, track } from '../analytics/analytics';
 import { ApiError, request, UNAUTHORIZED_EVENT } from '../api/client';
 
 export type AuthState =
@@ -33,9 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    request<{ email: string }>('GET', '/api/auth/me')
+    request<{ id: string; email: string }>('GET', '/api/auth/me')
       .then((me) => {
-        if (!cancelled) setAuth({ status: 'signedIn', email: me.email });
+        if (cancelled) return;
+        identify(me.id);
+        setAuth({ status: 'signedIn', email: me.email });
       })
       .catch(() => {
         if (!cancelled) setAuth({ status: 'signedOut' });
@@ -51,10 +54,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (credential: string, turnstileToken: string) => {
-      const me = await request<{ email: string }>('POST', '/api/auth/google', {
-        credential,
-        turnstileToken,
-      });
+      const me = await request<{ id: string; email: string }>(
+        'POST',
+        '/api/auth/google',
+        {
+          credential,
+          turnstileToken,
+        },
+      );
+      identify(me.id);
+      track('signed_in');
       setAuth({ status: 'signedIn', email: me.email });
     },
     [],
@@ -67,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Even if the server can't be reached, forget the user on this screen.
       if (!(error instanceof ApiError)) throw error;
     }
+    forgetUser();
     setAuth({ status: 'signedOut' });
   }, []);
 

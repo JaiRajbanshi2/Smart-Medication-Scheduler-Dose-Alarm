@@ -43,7 +43,7 @@ export default handle(async (req) => {
 
   const user = await findOrCreateUser(google.sub, google.email);
   const token = await createSessionToken(user.id, user.sessionVersion);
-  return json({ email: google.email }, 200, {
+  return json({ id: user.id, email: google.email }, 200, {
     'Set-Cookie': sessionCookie(token),
   });
 });

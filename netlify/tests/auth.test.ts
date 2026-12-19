@@ -270,7 +270,10 @@ describe('POST /api/auth/google', () => {
 
     const res = await post(body);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ email: 'alice@example.com' });
+    expect(await res.json()).toEqual({
+      id: ALICE,
+      email: 'alice@example.com',
+    });
     expect(repo.findOrCreateUser).toHaveBeenCalledWith(
       'google-123',
       'alice@example.com',
@@ -289,7 +292,10 @@ describe('GET /api/auth/me and POST /api/auth/logout', () => {
   test('me returns only the email; signed out gives 401', async () => {
     vi.mocked(repo.getUser).mockResolvedValue({ email: 'alice@example.com' });
     const res = await authMe(await as(ALICE, 'GET', '/api/auth/me'));
-    expect(await res.json()).toEqual({ email: 'alice@example.com' });
+    expect(await res.json()).toEqual({
+      id: ALICE,
+      email: 'alice@example.com',
+    });
     expect((await authMe(await as(null, 'GET', '/api/auth/me'))).status).toBe(
       401,
     );
