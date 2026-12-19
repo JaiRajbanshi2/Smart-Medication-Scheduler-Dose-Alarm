@@ -15,7 +15,7 @@ import { dateQuery, doseInput, doseKeyInput } from '../lib/validation';
 /**
  * GET    /api/doses?date=YYYY-MM-DD   my marked doses for that day
  * PUT    /api/doses   { medicineId, date, time, status }  mark taken/skipped
- * DELETE /api/doses   { medicineId, date, time }          undo -> 204
+ * DELETE /api/doses   { medicineId, date, time }          undo -> 204 / 404
  */
 export default handle(async (req) => {
   requireSameOrigin(req);
@@ -37,8 +37,9 @@ export default handle(async (req) => {
   if (req.method === 'DELETE') {
     const parsed = doseKeyInput.safeParse(await readJson(req));
     if (!parsed.success) return badRequest(parsed.error);
-    await clearDose(userId, parsed.data);
-    return new Response(null, { status: 204 });
+    return (await clearDose(userId, parsed.data))
+      ? new Response(null, { status: 204 })
+      : notFound();
   }
   return methodNotAllowed();
 });
