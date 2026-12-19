@@ -86,9 +86,14 @@ export function handle(
     } catch (error) {
       if (error instanceof HttpError) return error.response;
       // Log only the error name, never request bodies, tokens or secrets.
+      // Our own setup errors ("X is not configured") name the setting but
+      // never its value, so they are safe to log and make problems clear.
+      const setup =
+        error instanceof Error &&
+        /^[A-Z_]+ (is not configured|must be )/.test(error.message);
       console.error(
         'API error:',
-        error instanceof Error ? error.name : 'unknown',
+        setup ? error.message : error instanceof Error ? error.name : 'unknown',
       );
       return serverError();
     }
