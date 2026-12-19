@@ -290,11 +290,15 @@ describe('POST /api/auth/google', () => {
 
 describe('GET /api/auth/me and POST /api/auth/logout', () => {
   test('me returns only the email; signed out gives 401', async () => {
-    vi.mocked(repo.getUser).mockResolvedValue({ email: 'alice@example.com' });
+    vi.mocked(repo.getUser).mockResolvedValue({
+      email: 'alice@example.com',
+      isPremium: false,
+    });
     const res = await authMe(await as(ALICE, 'GET', '/api/auth/me'));
     expect(await res.json()).toEqual({
       id: ALICE,
       email: 'alice@example.com',
+      isPremium: false,
     });
     expect((await authMe(await as(null, 'GET', '/api/auth/me'))).status).toBe(
       401,

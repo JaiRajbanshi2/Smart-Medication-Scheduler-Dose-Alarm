@@ -1,5 +1,6 @@
 // Database tables (see docs/data-model.md). Made-up data only.
 import {
+  boolean,
   date,
   index,
   integer,
@@ -28,7 +29,18 @@ export const users = pgTable('users', {
   // Every session cookie carries this number. Signing out increases it, so
   // all older cookies (even copied ones) stop working at once.
   sessionVersion: integer('session_version').notNull().default(0),
+  // Set only by a verified Stripe webhook (test mode). Unlocks a thank-you
+  // badge; nothing safety-related ever depends on it.
+  isPremium: boolean('is_premium').notNull().default(false),
   ...timestamps,
+});
+
+/** Stripe webhook events already handled, so each is processed only once. */
+export const stripeEvents = pgTable('stripe_events', {
+  id: text('id').primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 export const medicines = pgTable(
