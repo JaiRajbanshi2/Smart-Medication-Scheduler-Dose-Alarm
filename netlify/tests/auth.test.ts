@@ -68,6 +68,8 @@ vi.mock('../lib/repo', () => ({
     return true;
   }),
   clearDose: vi.fn(async (userId: string, key: Omit<Dose, 'userId'>) => {
+    if (!db.meds.some((m) => m.id === key.medicineId && m.userId === userId))
+      return false;
     db.doses = db.doses.filter(
       (d) =>
         !(
@@ -77,6 +79,7 @@ vi.mock('../lib/repo', () => ({
           d.time === key.time
         ),
     );
+    return true;
   }),
 }));
 
