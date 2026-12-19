@@ -1,8 +1,12 @@
 // @vitest-environment node
 // Week 7 route matrix: fills the gaps left by api.test.ts and auth.test.ts so
 // every route has success / 400 / 401 / other-user tests (where they apply).
-// Uses the same in-memory fake repo as auth.test.ts, so "other user" is a
-// real ownership check, not a mocked return value.
+// Uses the same in-memory fake repo as auth.test.ts. Be clear about what
+// that proves: the handlers take the user only from the session cookie, pass
+// it to the repo, and turn "not yours" into 404. The ownership filtering
+// itself is re-created in the fake, so these tests would NOT notice if a
+// `userId` condition were removed from the real queries in lib/repo.ts.
+// Follow-up: test repo.ts against a real (test) database.
 import authGoogle from '../functions/auth-google';
 import authLogout from '../functions/auth-logout';
 import authMe from '../functions/auth-me';
@@ -326,6 +330,14 @@ describe('/api/doses', () => {
     expect(res.status).toBe(401);
     expect(repo.clearDose).not.toHaveBeenCalled();
     expect(db.doses).toHaveLength(1);
+  });
+
+  test('DELETE by the owner of a dose that was never marked gives 204 (safe to repeat)', async () => {
+    const med = await addMed(ALICE);
+    const res = await doses(
+      await as(ALICE, 'DELETE', '/api/doses', key(med.id)),
+    );
+    expect(res.status).toBe(204);
   });
 
   test('DELETE by another user gives 404 and leaves the owner’s dose', async () => {
