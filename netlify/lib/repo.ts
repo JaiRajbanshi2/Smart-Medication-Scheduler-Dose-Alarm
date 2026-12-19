@@ -24,9 +24,46 @@ export async function ping(): Promise<boolean> {
   }
 }
 
-/** Make sure the user row exists (the demo user until sign-in arrives). */
-export async function ensureUser(userId: string) {
-  await getDb().insert(users).values({ id: userId }).onConflictDoNothing();
+/**
+ * Finds the user for a Google account (by Google's stable "sub" id), or
+ * creates one. Stores only the minimum: the Google id and email.
+ */
+export async function findOrCreateUser(googleSub: string, email: string) {
+  const [row] = await getDb()
+    .insert(users)
+    .values({ googleSub, email })
+    .onConflictDoUpdate({
+      target: users.googleSub,
+      set: { email, updatedAt: new Date() },
+    })
+    .returning({ id: users.id, sessionVersion: users.sessionVersion });
+  return row!;
+}
+
+/** The user's current session version, or undefined if the user doesn't exist. */
+export async function getSessionVersion(userId: string) {
+  const [row] = await getDb()
+    .select({ v: users.sessionVersion })
+    .from(users)
+    .where(eq(users.id, userId));
+  return row?.v;
+}
+
+/** Ends every session of this user (used by sign-out). */
+export async function endAllSessions(userId: string) {
+  await getDb()
+    .update(users)
+    .set({ sessionVersion: sql`${users.sessionVersion} + 1` })
+    .where(eq(users.id, userId));
+}
+
+/** The signed-in user's email, or undefined if the user no longer exists. */
+export async function getUser(userId: string) {
+  const [row] = await getDb()
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, userId));
+  return row;
 }
 
 export function listMedicines(userId: string) {

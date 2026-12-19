@@ -1,12 +1,13 @@
 import type { Config } from '@netlify/functions';
 import {
   badRequest,
-  currentUserId,
   handle,
   json,
   methodNotAllowed,
   notFound,
   readJson,
+  requireSameOrigin,
+  requireUser,
 } from '../lib/http';
 import { deleteMedicine, updateMedicine } from '../lib/repo';
 import { idParam, medicineInput } from '../lib/validation';
@@ -17,7 +18,9 @@ import { idParam, medicineInput } from '../lib/validation';
  * 404 when the medicine doesn't exist or belongs to someone else.
  */
 export default handle(async (req, params) => {
-  const userId = await currentUserId();
+  requireSameOrigin(req);
+  // Every query below is limited to this signed-in user.
+  const userId = await requireUser(req);
   // Prefer the route param. `netlify dev` sometimes leaves context.params
   // empty, so fall back to reading the id from the URL. Don't remove this:
   // without it, PATCH/DELETE return 405 locally (tested in api.test.ts).
