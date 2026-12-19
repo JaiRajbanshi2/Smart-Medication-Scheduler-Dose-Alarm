@@ -135,7 +135,13 @@ export async function setDose(userId: string, input: DoseInput) {
   return true;
 }
 
+/** Returns false when the medicine doesn't exist or isn't this user's. */
 export async function clearDose(userId: string, key: DoseKeyInput) {
+  const owned = await getDb()
+    .select({ id: medicines.id })
+    .from(medicines)
+    .where(and(eq(medicines.id, key.medicineId), eq(medicines.userId, userId)));
+  if (owned.length === 0) return false;
   await getDb()
     .delete(doseLogs)
     .where(
@@ -146,4 +152,5 @@ export async function clearDose(userId: string, key: DoseKeyInput) {
         eq(doseLogs.time, key.time),
       ),
     );
+  return true;
 }
