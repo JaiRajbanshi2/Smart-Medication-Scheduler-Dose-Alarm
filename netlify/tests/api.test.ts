@@ -242,11 +242,29 @@ describe('/api/health', () => {
     process.env.APP_ENV = 'staging';
     mocked.ping.mockResolvedValue(false);
     const res = await health();
-    expect(await res.json()).toEqual({
+    expect(await res.json()).toMatchObject({
       status: 'ok',
       env: 'staging',
       database: false,
     });
+  });
+
+  test('reports payment setup as true/false only, never the values', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_abc';
+    process.env.STRIPE_PRICE_ID = 'price_abc';
+    process.env.STRIPE_WEBHOOK_SECRET = 'not-set-yet';
+    mocked.ping.mockResolvedValue(true);
+    const res = await health();
+    const text = await res.text();
+    expect(JSON.parse(text).payments).toEqual({
+      secretKey: true,
+      priceId: true,
+      webhookSecret: false,
+    });
+    expect(text).not.toMatch(/sk_test_abc|price_abc|not-set-yet/);
+    delete process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_PRICE_ID;
+    delete process.env.STRIPE_WEBHOOK_SECRET;
     delete process.env.APP_ENV;
   });
 });
