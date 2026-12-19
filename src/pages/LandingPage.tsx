@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { useAuth } from '../auth/AuthContext';
 import Scheduler from '../scheduler/Scheduler';
 
 const APP_NAME = 'Smart Medication Scheduler';
@@ -21,6 +23,7 @@ const features = [
 ];
 
 export default function LandingPage() {
+  const { auth } = useAuth();
   return (
     <>
       <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24">
@@ -69,7 +72,31 @@ export default function LandingPage() {
         aria-labelledby="scheduler-heading"
         className="scroll-mt-4 px-4 py-16 sm:px-6"
       >
-        <Scheduler />
+        {auth.status === 'signedIn' ? (
+          <Scheduler />
+        ) : (
+          <div className="mx-auto max-w-3xl text-center">
+            <h2
+              id="scheduler-heading"
+              className="text-2xl font-bold sm:text-3xl"
+            >
+              Your schedule
+            </h2>
+            <p className="mt-2 text-slate-700">
+              {auth.status === 'loading'
+                ? 'Checking your sign-in…'
+                : 'Sign in to see today’s doses and get dose alarms.'}
+            </p>
+            {auth.status === 'signedOut' && (
+              <Link
+                to="/login"
+                className="mt-6 inline-block rounded-lg bg-blue-700 px-6 py-3 font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              >
+                Sign in
+              </Link>
+            )}
+          </div>
+        )}
       </section>
     </>
   );

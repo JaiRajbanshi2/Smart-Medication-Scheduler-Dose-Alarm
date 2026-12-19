@@ -10,7 +10,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
+/** Sent on window when the server says "not signed in" (401). */
+export const UNAUTHORIZED_EVENT = 'sms:unauthorized';
+
+export async function request<T>(
   method: string,
   path: string,
   body?: unknown,
@@ -35,6 +38,9 @@ async function request<T>(
       message = data.fields?.[0]?.message ?? data.error ?? message;
     } catch {
       // Not JSON: keep the generic message.
+    }
+    if (res.status === 401) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     throw new ApiError(res.status, message);
   }

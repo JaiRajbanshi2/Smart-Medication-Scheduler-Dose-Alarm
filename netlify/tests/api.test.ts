@@ -4,11 +4,13 @@ import health from '../functions/health';
 import medicine from '../functions/medicine';
 import medicines from '../functions/medicines';
 import * as repo from '../lib/repo';
+import { createSessionToken } from '../lib/session';
 
 // A stand-in for the database, so these tests never touch Neon.
 vi.mock('../lib/repo', () => ({
   ping: vi.fn(),
-  ensureUser: vi.fn(),
+  findOrCreateUser: vi.fn(),
+  getUser: vi.fn(),
   listMedicines: vi.fn(),
   createMedicine: vi.fn(),
   updateMedicine: vi.fn(),
@@ -19,7 +21,8 @@ vi.mock('../lib/repo', () => ({
 }));
 const mocked = vi.mocked(repo);
 
-const DEMO = '11111111-1111-4111-8111-111111111111';
+const USER = '11111111-1111-4111-8111-111111111111';
+let cookie = ''; // a valid session for USER
 const MED_ID = '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const sampleMedicine = {
   name: 'Vitamin D',
@@ -29,17 +32,25 @@ const sampleMedicine = {
   startDate: '2026-12-01',
 };
 
-function req(method: string, path: string, body?: unknown) {
+/** A request from the signed-in USER (pass signedIn=false for none). */
+function req(method: string, path: string, body?: unknown, signedIn = true) {
   return new Request(`http://localhost${path}`, {
     method,
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(signedIn ? { cookie } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
+beforeAll(async () => {
+  process.env.SESSION_SECRET = 'test-secret-that-is-at-least-32-chars-long';
+  cookie = `sms_session=${await createSessionToken(USER)}`;
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.DEMO_USER_ID = DEMO;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -48,7 +59,7 @@ describe('/api/medicines', () => {
     mocked.listMedicines.mockResolvedValue([]);
     const res = await medicines(req('GET', '/api/medicines'));
     expect(res.status).toBe(200);
-    expect(mocked.listMedicines).toHaveBeenCalledWith(DEMO);
+    expect(mocked.listMedicines).toHaveBeenCalledWith(USER);
   });
 
   test('POST with valid input creates it (201) for the current user', async () => {
@@ -56,7 +67,7 @@ describe('/api/medicines', () => {
     const res = await medicines(req('POST', '/api/medicines', sampleMedicine));
     expect(res.status).toBe(201);
     expect(mocked.createMedicine).toHaveBeenCalledWith(
-      DEMO,
+      USER,
       expect.objectContaining({ name: 'Vitamin D' }),
     );
   });
@@ -70,7 +81,7 @@ describe('/api/medicines', () => {
       }),
     );
     expect(mocked.createMedicine).toHaveBeenCalledWith(
-      DEMO,
+      USER,
       expect.not.objectContaining({ userId: expect.anything() }),
     );
   });
@@ -87,6 +98,7 @@ describe('/api/medicines', () => {
   test('POST with a body that isn’t JSON gives 400', async () => {
     const bad = new Request('http://localhost/api/medicines', {
       method: 'POST',
+      headers: { cookie },
       body: 'not json',
     });
     expect((await medicines(bad)).status).toBe(400);
@@ -100,7 +112,7 @@ describe('/api/medicines', () => {
     );
     expect(res.status).toBe(404);
     expect(mocked.updateMedicine).toHaveBeenCalledWith(
-      DEMO,
+      USER,
       MED_ID,
       expect.anything(),
     );
@@ -141,7 +153,7 @@ describe('/api/medicines', () => {
     mocked.deleteMedicine.mockResolvedValueOnce(false);
     const res = await medicine(req('DELETE', `/api/medicines/${MED_ID}`));
     expect(res.status).toBe(404);
-    expect(mocked.deleteMedicine).toHaveBeenCalledWith(DEMO, MED_ID);
+    expect(mocked.deleteMedicine).toHaveBeenCalledWith(USER, MED_ID);
 
     // ...or present but empty.
     mocked.deleteMedicine.mockResolvedValueOnce(false);
@@ -151,15 +163,21 @@ describe('/api/medicines', () => {
     expect(empty.status).toBe(404);
   });
 
-  test('a DEMO_USER_ID that isn’t a uuid gives 500', async () => {
-    process.env.DEMO_USER_ID = 'demo';
-    expect((await medicines(req('GET', '/api/medicines'))).status).toBe(500);
-    expect(mocked.ensureUser).not.toHaveBeenCalled();
-  });
-
-  test('missing DEMO_USER_ID gives 500', async () => {
-    delete process.env.DEMO_USER_ID;
-    expect((await medicines(req('GET', '/api/medicines'))).status).toBe(500);
+  test('not signed in: every medicines route gives 401 and touches no data', async () => {
+    const list = await medicines(
+      req('GET', '/api/medicines', undefined, false),
+    );
+    const add = await medicines(
+      req('POST', '/api/medicines', sampleMedicine, false),
+    );
+    const del = await medicine(
+      req('DELETE', `/api/medicines/${MED_ID}`, undefined, false),
+      { params: { id: MED_ID } },
+    );
+    expect([list.status, add.status, del.status]).toEqual([401, 401, 401]);
+    expect(mocked.listMedicines).not.toHaveBeenCalled();
+    expect(mocked.createMedicine).not.toHaveBeenCalled();
+    expect(mocked.deleteMedicine).not.toHaveBeenCalled();
   });
 });
 
@@ -173,7 +191,7 @@ describe('/api/doses', () => {
     mocked.listDoses.mockResolvedValue([]);
     const res = await doses(req('GET', '/api/doses?date=2026-12-12'));
     expect(res.status).toBe(200);
-    expect(mocked.listDoses).toHaveBeenCalledWith(DEMO, '2026-12-12');
+    expect(mocked.listDoses).toHaveBeenCalledWith(USER, '2026-12-12');
   });
 
   test('PUT marks a dose; another user’s medicine gives 404', async () => {
@@ -198,10 +216,21 @@ describe('/api/doses', () => {
     expect(mocked.setDose).not.toHaveBeenCalled();
   });
 
+  test('not signed in: doses routes give 401', async () => {
+    const get = await doses(
+      req('GET', '/api/doses?date=2026-12-12', undefined, false),
+    );
+    const put = await doses(
+      req('PUT', '/api/doses', { ...dose, status: 'taken' }, false),
+    );
+    expect([get.status, put.status]).toEqual([401, 401]);
+    expect(mocked.setDose).not.toHaveBeenCalled();
+  });
+
   test('DELETE clears a dose for the current user (204)', async () => {
     const res = await doses(req('DELETE', '/api/doses', dose));
     expect(res.status).toBe(204);
-    expect(mocked.clearDose).toHaveBeenCalledWith(DEMO, dose);
+    expect(mocked.clearDose).toHaveBeenCalledWith(USER, dose);
   });
 });
 
