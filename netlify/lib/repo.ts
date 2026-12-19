@@ -1,7 +1,7 @@
 // All database queries. Every query that touches user data filters by userId,
 // which always comes from the server, never from the request.
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { doseLogs, medicines, users } from '../../src/db/schema';
+import { doseLogs, medicines, stripeEvents, users } from '../../src/db/schema';
 import { getDb } from './db';
 import type { DoseInput, DoseKeyInput, MedicineInput } from './validation';
 
@@ -49,6 +49,24 @@ export async function getSessionVersion(userId: string) {
   return row?.v;
 }
 
+/**
+ * Marks the user Premium for a verified Stripe event, once: if the same event
+ * arrives again it is skipped (Stripe may deliver an event more than once).
+ */
+export async function markPremiumOnce(eventId: string, userId: string) {
+  const inserted = await getDb()
+    .insert(stripeEvents)
+    .values({ id: eventId })
+    .onConflictDoNothing()
+    .returning({ id: stripeEvents.id });
+  if (inserted.length === 0) return false;
+  await getDb()
+    .update(users)
+    .set({ isPremium: true })
+    .where(eq(users.id, userId));
+  return true;
+}
+
 /** Ends every session of this user (used by sign-out). */
 export async function endAllSessions(userId: string) {
   await getDb()
@@ -60,7 +78,7 @@ export async function endAllSessions(userId: string) {
 /** The signed-in user's email, or undefined if the user no longer exists. */
 export async function getUser(userId: string) {
   const [row] = await getDb()
-    .select({ email: users.email })
+    .select({ email: users.email, isPremium: users.isPremium })
     .from(users)
     .where(eq(users.id, userId));
   return row;

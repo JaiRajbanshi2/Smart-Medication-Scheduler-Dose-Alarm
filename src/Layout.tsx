@@ -56,6 +56,11 @@ export default function Layout() {
               </NavLink>
             </li>
             <li>
+              <NavLink to="/support" className={navLinkClass}>
+                Support
+              </NavLink>
+            </li>
+            <li>
               <NavLink to="/about" className={navLinkClass}>
                 About
               </NavLink>
@@ -64,6 +69,11 @@ export default function Layout() {
           <div className="flex items-center gap-2 text-sm">
             {auth.status === 'signedIn' && (
               <>
+                {auth.isPremium && (
+                  <span className="rounded-full bg-green-100 px-2 py-0.5 font-semibold text-green-800">
+                    Supporter
+                  </span>
+                )}
                 {auth.email && (
                   <span className="text-slate-700">{auth.email}</span>
                 )}
