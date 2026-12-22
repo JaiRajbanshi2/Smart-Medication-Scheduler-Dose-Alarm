@@ -19,7 +19,19 @@ A simple web app for anyone who wants to plan medication doses and be reminded w
 
 ## Screenshots
 
-TODO: add screenshots of Home, Today, Medicines and Login (e.g. `docs/screenshots/*.png`).
+**Home** — what the app does, with the analytics consent banner (nothing is tracked until "Allow"):
+
+![Home page](docs/screenshots/home.png)
+
+**Sign in** — Cloudflare Turnstile check, then Sign in with Google:
+
+![Sign-in page](docs/screenshots/login.png)
+
+**About** — learning project, fake data only, and the disclaimer:
+
+![About page](docs/screenshots/about.png)
+
+TODO: add `docs/screenshots/today.png` and `docs/screenshots/medicines.png` (signed in, with made-up medicines).
 
 ## Architecture
 
