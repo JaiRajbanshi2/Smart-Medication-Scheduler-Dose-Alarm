@@ -19,7 +19,17 @@ A simple web app for anyone who wants to plan medication doses and be reminded w
 
 ## Screenshots
 
-TODO: add screenshots of Home, Today, Medicines and Login (e.g. `docs/screenshots/*.png`).
+**Home** — what the app does, with the analytics consent banner (nothing is tracked until "Allow"):
+
+![Home page](docs/screenshots/home.png)
+
+**Sign in** — Cloudflare Turnstile check, then Sign in with Google:
+
+![Sign-in page](docs/screenshots/login.png)
+
+**About** — learning project, fake data only, and the disclaimer:
+
+![About page](docs/screenshots/about.png)
 
 ## Architecture
 
@@ -106,4 +116,13 @@ Full checklist: [`docs/security.md`](docs/security.md). In short:
 
 ## How I used Claude Code
 
-TODO: write this in your own words. Ideas: the AI team agents in `.claude/agents` (product-manager, qa-tester, security-reviewer, code-reviewer), plan mode before big changes, and one AI mistake you caught (e.g. the Stripe webhook secret mix-up in week 8, or the test file placed in the functions folder in week 4).
+This app was built with Claude Code as a coding partner, with me making the product and safety decisions.
+
+- **Project rules:** [`CLAUDE.md`](CLAUDE.md) tells Claude the stack and the rules it must follow (Zod on every input, only the signed-in user's rows, no secrets, tests for every change, feature branches and pull requests). `.claude/settings.json` blocks it from reading `.env` files.
+- **An AI team** in [`.claude/agents`](.claude/agents):
+  - **product-manager** turned features into user stories and acceptance criteria (e.g. issue #14, Today's checklist);
+  - **qa-tester** wrote edge-case tests and found a real bug (bad saved data could crash the Today page);
+  - **security-reviewer** checked changes against the OWASP Top 10 (it found that sign-out didn't end a copied session — fixed in #26);
+  - **code-reviewer** reviewed pull requests against `CLAUDE.md` (it caught that tapping a dose twice quickly could leave the screen and database disagreeing — fixed in #23).
+- **Plan first:** bigger features (Today's checklist, sign-in) started in plan mode, and I approved the plan before any code was written.
+- **Checking its work:** Claude made mistakes that the checks caught — a test file placed in the functions folder broke the first deploy (week 4), and a mix-up with the Stripe webhook secret meant payments didn't confirm until a fresh deploy (week 8). Every change still had to pass lint, typecheck, tests and build, plus my review, before merging.
