@@ -42,4 +42,4 @@ Checked against the repository, GitHub settings and the live site.
 - [x] 12. Security headers are set in `netlify.toml` (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`).
 - [x] 13. Analytics events contain no health data, names or emails; there is no autocapture or session recording, so no text input is ever captured.
 - [x] 14. Every page shows "For education only. Not medical advice. In an emergency, call your local emergency number."
-- [ ] 15. All data in the app is fake (demo) data. TODO: confirm the demo account only contains made-up medicines.
+- [x] 15. All data in the app is fake (demo) data: the demo account only contains made-up medicines (confirmed by the author).
